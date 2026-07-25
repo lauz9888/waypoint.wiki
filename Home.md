@@ -33,7 +33,7 @@ which of them are guarantees versus current implementation details.
 
 ## Who this is for
 
-Waypoint is built for teams and individual developers who are already shipping an npm/pnpm/yarn
+Waypoint is built for teams and individual developers who are already or wish to start shipping an npm/pnpm/yarn
 JS or TS project on GitHub with Claude Code, and want every change — not just the important ones —
 to go through the same disciplined, tested, accessible-by-default process without having to
 re-explain that process in every conversation. It suits people who'd rather commit to a small set
