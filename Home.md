@@ -45,6 +45,6 @@ GitHub + npm-style-scripts world — non-Node stacks or other VCS/issue-tracker 
 supported in this version (see
 [What's fixed, not configurable](Workflow-Overview#whats-fixed-not-configurable)).
 
-## Can a non-developer use Waypoint?
+### Can a non-developer use Waypoint?
 
 Yes, provided someone has already set up the pipeline. Waypoint still expects human decisions about requirements and manual testing, but the technical implementation is handled by the workflow.
