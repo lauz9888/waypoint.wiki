@@ -49,4 +49,4 @@ supported in this version (see
 
 ### Can a non-developer use Waypoint?
 
-Yes, provided someone has already set up the pipeline. Waypoint still expects human decisions about requirements and manual testing, but the technical implementation is handled by the workflow.
+Yes, provided they can understand and follow the installation instructions in the User Guide. Waypoint still expects human decisions about requirements and manual testing, but the technical implementation is handled by the workflow.
