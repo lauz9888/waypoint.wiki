@@ -1,6 +1,6 @@
 # Waypoint
 
-A reusable, spec-first, test-first development pipeline for Claude Code.
+AI coding tools are excellent at writing code, but inconsistent at shipping production-ready changes. Waypoint provides a repeatable workflow that turns a feature request into a tested, reviewed, deployed change with minimal human intervention.
 
 - **[Workflow Overview](Workflow-Overview)** — what the pipeline is, why it's shaped this way,
   and how a change moves through it end to end.
