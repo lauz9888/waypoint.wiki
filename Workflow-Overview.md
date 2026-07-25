@@ -12,8 +12,9 @@ requirements, designing and reviewing a solution, writing tests before any imple
 implementing until they pass, running full quality gates, merging, watching CI/CD, updating docs,
 and writing a report of what happened.
 
-It was extracted from a real, working pipeline (['throughline'](https://github.com/[lauz9888/throughline](https://github.com/lauz9888/throughline)), a small PWA project that was developed using this workflow) into a
-reusable template, so any project can adopt the same discipline without re-inventing it. If you're
+It was extracted from a real, working pipeline ([`throughline`](https://github.com/lauz9888/throughline),
+a small PWA project that was developed using this workflow) into a reusable template, so any
+project can adopt the same discipline without re-inventing it. If you're
 looking to *adopt* Waypoint rather than understand how it works internally, see the
 [User Guide](User-Guide) instead — this page is about the mechanics.
 
@@ -59,7 +60,9 @@ current shape of the machinery, and it's expected to evolve.
 
 ### The pipeline, stage by stage
 
-The full pipeline (every optional layer enabled) is 22 steps. They fall into eight phases:
+The full pipeline (every optional layer enabled) is 22 steps, plus one out-of-band step (21a)
+that fires only every so often — see [Periodic quality reporting](#periodic-quality-reporting)
+below. The 22 steps fall into eight phases:
 
 | Phase | Steps | What happens |
 |---|---|---|
@@ -119,6 +122,7 @@ tests directly — it spawns these subagents and acts on their `STATUS:` reports
 | `qa-reviewer` | The last check before merge: code quality, testability, security hygiene, accessibility, and the combined coverage gate. Makes small fixes directly; escalates the rest. |
 | `docs-updater` | Reconciles README and the wiki against what actually merged and deployed — checked against current state, not just the diff. |
 | `report-generator` | Compiles the post-change report: requirements, solution, test changes, bugs raised/resolved, total time (including human wait time). |
+| `quality-reporter` | Compiles rollup weekly (past 8 weeks) and monthly (since Waypoint's adoption) reports across every completed run: release velocity, defect density, shift-left analysis, requirement delivery time, coverage trend, and bug-fix churn. Runs automatically every so often, or on demand. |
 
 ### Optional layers
 
@@ -161,6 +165,63 @@ part of the PR:
 
 If you close Claude Code mid-run and come back, invoking `/ship-feature` again with no new request
 finds the incomplete run and picks up exactly where it left off.
+
+### Periodic quality reporting
+
+Every completed run's `report-generator` step writes a small machine-readable metrics block into
+its report (tracking issue, elapsed time, combined coverage %, and a count of bugs raised at each
+pipeline stage) alongside the human-readable summary — that block is the raw data source for
+everything below. A separate agent, `quality-reporter`, reads every one of those blocks across
+`reports/*.md` (which *is* the project's release log — one file per completed, deployed change)
+and rolls them up into two documents written to `reports/metrics/`.
+
+#### What you get
+
+Two markdown reports, each with a written summary up top and a table with one row per time
+bucket:
+
+- **`reports/metrics/weekly-<date>.md`** — the 8 most recent calendar weeks, most recent first.
+- **`reports/metrics/monthly-<date>.md`** — every calendar month since the earliest report on
+  file, i.e. since Waypoint was adopted in this project.
+
+Both cover the same six metrics, computed per bucket:
+
+| Metric | What it tells you |
+|---|---|
+| **Release velocity** | How many changes shipped to live in that period — is throughput rising, falling, or flat? |
+| **Defect density** | Bugs raised per release in that period — is each release getting cleaner or messier over time? |
+| **Shift-left histogram** | Which pipeline stage caught each defect, in order from `requirement` through `cd` — with an explicit **escaped-to-production rate**, the share labeled `cd` (defects only caught *after* a change already went live). This is the headline number: it answers "are we catching problems earlier or later?" It's also why CD failures get their own `cd` label distinct from pre-merge `ci` failures — Step 18 catches things before merge, Step 19 only catches things after the change is already live, and conflating the two would hide the escape rate entirely. |
+| **Average requirement delivery time** | Mean hours from requirements kickoff to CD-live, across that period's releases. |
+| **Coverage trend** | Mean combined test coverage % across that period's releases. |
+| **Bug-fix churn** | Mean bugs raised per release — the same numerator as defect density, but tracked as its own row so a churn spike is visible even in a period where release count also moved. |
+
+Each report also closes with a plain-language comparison of the most recent bucket against the
+oldest one in that report (velocity, escaped-defect rate, delivery time — up, down, or flat), so
+you don't have to eyeball 8 rows of numbers to get the headline. If fewer than two releases exist
+yet, both reports say so plainly instead of drawing a trend line through one data point.
+
+#### When it's triggered automatically
+
+Every successful release counts: each time a change merges and its CD deploy to `main`/live
+succeeds (Step 19), a small committed counter — `reports/.release-count` — is incremented by 1
+(Step 21a). The moment that counter is an exact multiple of the configured cadence — **10 by
+default**, e.g. every 10th release — `quality-reporter` runs automatically, right there in the
+same pipeline run that tripped the milestone, and the two new report paths (plus a one-line
+headline summary) are folded into that run's final summary to you. No separate action needed.
+
+The cadence lives in `.claude/STANDARDS.md`'s "Release report cadence" section — edit the
+`{{RELEASE_REPORT_CADENCE}}` value there if you want reports more or less often (e.g. `5` for a
+fast-moving project, `20` for a slower one).
+
+#### How to trigger it manually
+
+Run `/quality-report` — no arguments needed. It spawns `quality-reporter` against whatever release
+history already exists, writes both reports, commits them directly to `main`, and tells you the
+two file paths plus a one-line headline summary (velocity trend, escaped-to-production rate).
+There's no loop or retry cap here — it's a deterministic read over existing data, so a stale or
+unwanted run just gets superseded the next time this runs, automatically or by hand. Use it any
+time you want a current read without waiting for the cadence to land on a milestone: before a
+retro, a stakeholder update, or just out of curiosity.
 
 ### Templates vs. your project's actual pipeline
 

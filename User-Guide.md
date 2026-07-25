@@ -74,9 +74,10 @@ You don't need to have answers ready in advance — if something's detectable fr
 
 | Path | What it is |
 |---|---|
-| `.claude/agents/*.md` | The subagent roster (10 files, or 11 if you enabled BDD), each recreated for your actual stack. |
+| `.claude/agents/*.md` | The subagent roster (11 files, or 12 if you enabled BDD), each recreated for your actual stack. |
 | `.claude/skills/ship-feature/SKILL.md` | The pipeline orchestrator, with the step numbering adjusted to whichever layers you enabled. |
-| `.claude/STANDARDS.md` | Your coverage threshold, WCAG tag scope, and runtime version — the one place to change them later. |
+| `.claude/skills/quality-report/SKILL.md` | On-demand trigger for the periodic quality/velocity rollup (see below) — `/quality-report`, no arguments. |
+| `.claude/STANDARDS.md` | Your coverage threshold, WCAG tag scope, runtime version, and quality-report cadence — the one place to change them later. |
 | `docs/adr/README.md` | The convention for Architecture Decision Records the solution-designer agent uses when a change warrants one. |
 | `.gitignore` | Updated (or created) to exclude `.workflow/`, the pipeline's local scratch state. |
 
@@ -132,13 +133,50 @@ total includes that human wait time explicitly, so it isn't mistaken for pure en
 If you close Claude Code partway through, just run `/ship-feature` again later with no new
 request — it'll find the in-progress run and resume from where it left off.
 
+## Periodic quality reports
+
+Beyond the per-run report in `reports/`, Waypoint keeps a rolling view of how the pipeline is
+performing over time. See [Workflow Overview](Workflow-Overview#periodic-quality-reporting) for
+exactly what each metric means and how it's computed — this section is about what you get, when
+you'll see it, and how to get it on demand.
+
+**What you get.** Two reports in `reports/metrics/`:
+
+- A **weekly** report covering the last 8 weeks, most recent first.
+- A **monthly** report covering every calendar month since you adopted Waypoint in this project.
+
+Each shows, per period: release velocity, defect density, a shift-left breakdown of which
+pipeline stage caught each defect (with an explicit **escaped-to-production rate** — the share of
+defects only caught *after* a change already went live), average time to deliver a requirement,
+coverage trend, and bug-fix churn — plus a plain-language "here's the trend" summary so you don't
+have to read the raw table to get the headline.
+
+**When it's triggered automatically.** Every successful release to live counts toward a running
+total. The moment that total hits a multiple of the configured cadence — **every 10th release by
+default** — the pipeline generates both reports as part of that same run, no separate action
+needed; you'll see the two file paths and a one-line summary called out in that run's final
+report to you.
+
+**How to trigger it manually.** Run:
+
+```
+/quality-report
+```
+
+any time — no arguments. It reads whatever release history already exists, regenerates both
+reports, commits them, and tells you the two file paths plus a quick headline summary. Use this
+whenever you want a current read without waiting for the automatic cadence — ahead of a retro, a
+stakeholder update, or just to check in. If fewer than two releases have shipped yet, it says so
+plainly rather than inventing a trend from too little data.
+
 ## Customizing your pipeline afterward
 
 Once generated, your pipeline is ordinary text in your repo — there's no magic re-sync with
 Waypoint. Common tweaks:
 
-- **Change your coverage threshold or WCAG scope** — edit `.claude/STANDARDS.md`. Every agent that
-  cares reads it from there, so this is the one place to change.
+- **Change your coverage threshold, WCAG scope, or quality-report cadence** — edit
+  `.claude/STANDARDS.md`. Every agent that cares reads it from there, so this is the one place to
+  change.
 - **Add or remove an optional layer later** (e.g. you adopted BDD after the fact) — easiest done by
   re-running `/waypoint-init` (see below) rather than hand-editing the step numbering yourself.
 - **Adjust an individual agent's behavior** — e.g. tighten what `qa-reviewer` checks, or change
@@ -178,3 +216,8 @@ the run — this is expected behavior for a genuinely stuck loop, not a bug.
 **"Where do I see what a run actually did?"** `reports/<date>-<slug>.md`, written automatically at
 the end of every successful run — requirements, solution, every test file touched, every bug raised
 and its resolution, and total time.
+
+**"Where do I see trends over time — velocity, defect rates, delivery time?"**
+`reports/metrics/weekly-<date>.md` and `monthly-<date>.md`, written automatically every 10
+releases (configurable) or any time via `/quality-report`. See
+[Periodic quality reports](User-Guide#periodic-quality-reports).
